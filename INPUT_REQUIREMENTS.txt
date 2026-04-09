@@ -1,0 +1,159 @@
+================================================================================
+CLIP-ReID TRAINING SCRIPT INPUT REQUIREMENTS
+================================================================================
+
+1. CONFIGURATION FILE (.yml)
+   ├─ Path: Passed via --config_file argument
+   ├─ Default: configs/person/vit_base.yml
+   ├─ For VesselReID: 
+   │  ├─ CNN:  configs/vessel/cnn_base.yml
+   │  └─ ViT:  configs/vessel/vit_base.yml
+   │
+   └─ Must contain:
+      ├─ MODEL.NAME (e.g., 'resnet50', 'ViT-B-16')
+      ├─ DATASETS.NAMES (e.g., 'vesselreid')
+      ├─ DATASETS.ROOT_DIR (e.g., './data')
+      ├─ INPUT.SIZE_TRAIN, SIZE_TEST (image dimensions)
+      ├─ SOLVER.IMS_PER_BATCH (batch size)
+      ├─ SOLVER.BASE_LR (learning rate)
+      └─ SOLVER.MAX_EPOCHS (number of training epochs)
+
+2. DATASET DIRECTORY STRUCTURE
+   └─ Root: {DATASETS.ROOT_DIR} (typically './data')
+      └─ VesselReID/
+         └─ normal_split/
+            ├─ train/
+            │  └─ Images: {id}_c{cam}s{seq}_{frame}_{00}.jpg
+            ├─ query/
+            │  └─ Images: {id}_c{cam}s{seq}_{frame}_{00}.jpg
+            └─ gallery/
+               └─ Images: {id}_c{cam}s{seq}_{frame}_{00}.jpg
+
+3. IMAGE FILES
+   ├─ Format: .jpg (PNG/other may work with modifications)
+   ├─ Naming: {vessel_id}_c{camera}s{sequence}_{frame}_{00}.jpg
+   │
+   └─ Examples:
+      ├─ 0002_c1s1_000001_00.jpg ✓ (vessel 0002, cam 1, seq 1, frame 1)
+      ├─ 0004_c2s1_000003_00.jpg ✓ (vessel 0004, cam 2, seq 1, frame 3)
+      └─ incorrect_name.jpg ✗ (will be skipped)
+
+4. DATALOADER EXPECTATIONS (from make_dataloader.py)
+   ├─ Dataset class from factory: VesselReID
+   ├─ Returns tuples: (image_path, vessel_id, camera_id, sequence_id)
+   ├─ Automatic statistics extracted:
+   │  ├─ num_train_pids: unique vessel IDs in train set
+   │  ├─ num_train_cams: unique cameras
+   │  └─ num_train_vids: unique sequences/views
+   └─ Transforms applied:
+      ├─ Resize to SIZE_TRAIN/SIZE_TEST
+      ├─ Random horizontal flip (probability: 0.5)
+      ├─ Random erasing (probability: 0.5)
+      └─ Normalization (mean/std from config)
+
+5. IMAGE DATASET CLASS REQUIREMENTS (ImageDataset)
+   ├─ Input: list of (path, pid, camid, viewid) tuples
+   ├─ Processing per image:
+   │  ├─ Read JPG file
+   │  ├─ Convert to RGB
+   │  ├─ Apply transforms
+   │  └─ Return as tensor
+   └─ Returns: (image_tensor, pid, camid, viewid, image_filename)
+
+6. TRAINING LOOP INPUTS (from processor.py do_train())
+   ├─ Expects train_loader, val_loader (DataLoader objects)
+   ├─ Batch format:
+   │  └─ (images, pids, camids, viewids) for training
+   │  └─ (images, pids, camids, camids_batch, viewids, paths) for validation
+   ├─ Model forward pass: images → features, logits
+   ├─ Loss computation: logits + pids → loss
+   └─ Backward pass: gradient update
+
+7. COMMAND-LINE INVOCATION
+   ├─ Basic:
+   │  └─ python train.py --config_file configs/vessel/cnn_base.yml
+   │
+   ├─ With overrides:
+   │  └─ python train.py --config_file configs/vessel/vit_base.yml \
+   │      SOLVER.IMS_PER_BATCH 64 SOLVER.MAX_EPOCHS 200
+   │
+   └─ Arguments accepted:
+      ├─ --config_file PATH (required)
+      ├─ --local_rank INT (for distributed training)
+      └─ opts (remaining args for config overrides)
+
+8. MINIMUM DATA REQUIREMENTS
+   ├─ Minimum images per class: 1 (but 2+ recommended)
+   ├─ Minimum classes: 2 (for metric learning)
+   ├─ Minimum per split:
+   │  ├─ train: 10+ images recommended
+   │  ├─ query: 2+ images
+   │  └─ gallery: 2+ images
+   │
+   └─ Current setup (Minimal 10-Vessel Smoke Test):
+      ├─ train: 474 images (10 vessels)
+      ├─ query: 20 images (10 vessels)
+      └─ gallery: 484 images (10 vessels)
+
+9. OUTPUT LOCATIONS
+   └─ OUTPUT_DIR (specified in config, default: './output/vesselreid_*')
+      ├─ transreid_LOG.txt (training progress, metrics)
+      ├─ model_best.pth (best checkpoint)
+      ├─ model_xxx.pth (periodic checkpoints)
+      ├─ config.yml (saved configuration)
+      └─ checkpoints/ (if intermediate saves enabled)
+
+================================================================================
+KEY CONFIGURATION PARAMETERS
+================================================================================
+
+MODEL:
+  NAME: Model architecture ('resnet50', 'ViT-B-16', etc.)
+  DEVICE_ID: GPU to use (default: '0')
+  PRETRAIN_CHOICE: 'imagenet' (recommended for vessel detection)
+
+INPUT:
+  SIZE_TRAIN: [256, 128] (height, width in pixels)
+  PIXEL_MEAN: Normalization means (ImageNet or [0.5, 0.5, 0.5])
+  PIXEL_STD: Normalization stds
+
+DATASETS:
+  NAMES: 'vesselreid' (must match factory key)
+  ROOT_DIR: './data' (parent of VesselReID folder)
+
+SOLVER:
+  IMS_PER_BATCH: 32 (batch size, reduce if OOM)
+  BASE_LR: Learning rate (lower for ViT: 0.000005, higher for CNN: 0.00035)
+  MAX_EPOCHS: Total training epochs
+
+DATALOADER:
+  SAMPLER: 'softmax_triplet' (recommended for reid)
+  NUM_WORKERS: 4 (data loader threads)
+
+================================================================================
+VERIFICATION CHECKLIST
+================================================================================
+
+Before running train.py:
+☐ Config file exists: configs/vessel/cnn_base.yml or configs/vessel/vit_base.yml
+☐ Data root exists: ./data/
+☐ Dataset exists: ./data/VesselReID/normal_split/
+☐ Train images exist: ./data/VesselReID/normal_split/train/*.jpg
+☐ Query images exist: ./data/VesselReID/normal_split/query/*.jpg
+☐ Gallery images exist: ./data/VesselReID/normal_split/gallery/*.jpg
+☐ Output dir writable: ./output/
+☐ GPU available: nvidia-smi shows your GPU
+☐ PyTorch installed: python -c "import torch; print(torch.cuda.is_available())"
+
+Running smoke test:
+python train.py --config_file configs/vessel/cnn_base.yml \
+    SOLVER.MAX_EPOCHS 1
+
+Expected output:
+✓ Config loaded
+✓ Dataset loaded with N classes, M images
+✓ Model initialized
+✓ 1 epoch completed
+✓ Log file created in output/
+✓ Checkpoint saved
+

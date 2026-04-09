@@ -1,3 +1,4 @@
+# Python cache
 /config/__pycache__
 /datasets/__pycache__
 /loss/__pycache__
@@ -7,3 +8,36 @@
 /utils/__pycache__
 /model/backbones/__pycache__
 /model/clip/__pycache__
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Data
+/data/
+
+# Training outputs
+/output/
+runs/
+checkpoints/
+*.pth
+*.pt
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs
+*.log
+*.txt
+!SETUP_SUMMARY.md
+!TRAINING_SETUP.md
+!INPUT_REQUIREMENTS.txt
+!DATA_STATUS.md
+!TRAINING_COMMANDS.sh
+!README.md

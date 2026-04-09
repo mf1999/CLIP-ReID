@@ -52,8 +52,6 @@ def do_train(cfg,
         acc_meter.reset()
         evaluator.reset()
 
-        scheduler.step()
-
         model.train()
         for n_iter, (img, vid, target_cam, target_view) in enumerate(train_loader):
             optimizer.zero_grad()
@@ -68,7 +66,7 @@ def do_train(cfg,
                 target_view = target_view.to(device)
             else: 
                 target_view = None
-            with amp.autocast(enabled=True):
+            with torch.amp.autocast('cuda', enabled=True):
                 score, feat = model(img, target, cam_label=target_cam, view_label=target_view)
                 loss = loss_fn(score, feat, target, target_cam)
 
@@ -96,6 +94,7 @@ def do_train(cfg,
                             .format(epoch, (n_iter + 1), len(train_loader),
                                     loss_meter.avg, acc_meter.avg, scheduler.get_lr()[0]))
 
+        scheduler.step()
         end_time = time.time()
         time_per_batch = (end_time - start_time) / (n_iter + 1)
         if cfg.MODEL.DIST_TRAIN:

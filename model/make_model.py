@@ -40,6 +40,8 @@ class build_transformer(nn.Module):
         elif self.model_name == 'RN50':
             self.in_planes = 2048
             self.in_planes_proj = 1024
+        else:
+            raise ValueError(f"Unsupported model name: {self.model_name}. Supported models are: 'ViT-B-16', 'RN50'")
         self.num_classes = num_classes
         self.camera_num = camera_num
         self.view_num = view_num
