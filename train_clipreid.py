@@ -33,6 +33,13 @@ if __name__ == '__main__':
     parser.add_argument("opts", help="Modify config options using the command-line", default=None,
                         nargs=argparse.REMAINDER)
     parser.add_argument("--local_rank", default=0, type=int)
+    parser.add_argument("--stage1-weights", dest="stage1_weights", default="", type=str,
+                        help="Path to a completed stage-1 checkpoint; if set, stage-1 is skipped.")
+    parser.add_argument("--stage2-weights", dest="stage2_weights", default="", type=str,
+                        help="Path to a stage-2 checkpoint to resume from; implies skipping stage-1 "
+                             "(a stage-2 checkpoint already contains the trained stage-1 prompts).")
+    parser.add_argument("--start-epoch", dest="start_epoch", default=1, type=int,
+                        help="Stage-2 epoch to resume from (use together with --stage2-weights).")
     args = parser.parse_args()
 
     if args.config_file != "":
@@ -67,20 +74,42 @@ if __name__ == '__main__':
 
     model = make_model(cfg, num_class=num_classes, camera_num=camera_num, view_num = view_num)
 
+    # --- Resume support ---------------------------------------------------
+    # A stage-2 checkpoint (ViT-B-16_<epoch>.pth) is the full model.state_dict:
+    # trained stage-1 prompts + fine-tuned image encoder + classifier. Loading it
+    # therefore restores everything needed to skip stage-1 and continue stage-2.
+    # A stage-1 checkpoint (ViT-B-16_stage1_<epoch>.pth) only lets us skip stage-1
+    # and run stage-2 from epoch 1.
+    skip_stage1 = False
+    start_epoch = 1
+    resume_path = args.stage2_weights or args.stage1_weights
+    if resume_path:
+        logger.info("Loading weights for resume from: {}".format(resume_path))
+        state_dict = torch.load(resume_path, map_location='cpu')
+        model.load_state_dict(state_dict, strict=True)
+        skip_stage1 = True
+        if args.stage2_weights:
+            start_epoch = args.start_epoch
+            logger.info("Skipping stage-1; resuming stage-2 from epoch {}.".format(start_epoch))
+        else:
+            logger.info("Skipping stage-1; running stage-2 from epoch 1.")
+    # ----------------------------------------------------------------------
+
     loss_func, center_criterion = make_loss(cfg, num_classes=num_classes)
 
-    optimizer_1stage = make_optimizer_1stage(cfg, model)
-    scheduler_1stage = create_scheduler(optimizer_1stage, num_epochs = cfg.SOLVER.STAGE1.MAX_EPOCHS, lr_min = cfg.SOLVER.STAGE1.LR_MIN, \
-                        warmup_lr_init = cfg.SOLVER.STAGE1.WARMUP_LR_INIT, warmup_t = cfg.SOLVER.STAGE1.WARMUP_EPOCHS, noise_range = None)
+    if not skip_stage1:
+        optimizer_1stage = make_optimizer_1stage(cfg, model)
+        scheduler_1stage = create_scheduler(optimizer_1stage, num_epochs = cfg.SOLVER.STAGE1.MAX_EPOCHS, lr_min = cfg.SOLVER.STAGE1.LR_MIN, \
+                            warmup_lr_init = cfg.SOLVER.STAGE1.WARMUP_LR_INIT, warmup_t = cfg.SOLVER.STAGE1.WARMUP_EPOCHS, noise_range = None)
 
-    do_train_stage1(
-        cfg,
-        model,
-        train_loader_stage1,
-        optimizer_1stage,
-        scheduler_1stage,
-        args.local_rank
-    )
+        do_train_stage1(
+            cfg,
+            model,
+            train_loader_stage1,
+            optimizer_1stage,
+            scheduler_1stage,
+            args.local_rank
+        )
 
     optimizer_2stage, optimizer_center_2stage = make_optimizer_2stage(cfg, model, center_criterion)
     scheduler_2stage = WarmupMultiStepLR(optimizer_2stage, cfg.SOLVER.STAGE2.STEPS, cfg.SOLVER.STAGE2.GAMMA, cfg.SOLVER.STAGE2.WARMUP_FACTOR,
@@ -96,5 +125,6 @@ if __name__ == '__main__':
         optimizer_center_2stage,
         scheduler_2stage,
         loss_func,
-        num_query, args.local_rank
+        num_query, args.local_rank,
+        start_epoch=start_epoch
     )

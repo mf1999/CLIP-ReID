@@ -20,9 +20,26 @@ class SibenikVesselReID(BaseImageDataset):
                                         distractors for the test query, a valid
                                         ReID eval protocol)
 
+    Single-camera caveat / eval protocol
+    ------------------------------------
+    Each identity is a (session, clip, track) tuple, so **every identity lives in
+    exactly one camera/session** (verified: 0 ids span >1 camera in any split).
+    The Market-1501 evaluator (``utils/metrics.py::eval_func``) discards, for each
+    query, all gallery crops sharing the query's ``(pid, camid)`` — intended to force
+    cross-camera matching. On single-camera data that would discard *every* true
+    match, leaving ``num_valid_q == 0`` and tripping the assert
+    "all query identities do not appear in gallery", crashing stage-2 at its first
+    EVAL_PERIOD. To keep the stock evaluator untouched we instead give **query and
+    gallery disjoint camids** (query -> 0, gallery -> 1) so the same-camera removal
+    never fires and all true matches survive. Train keeps its real session camid
+    (unused unless SIE_CAMERA is on — which must stay OFF here, since camera would
+    otherwise leak identity). Query crops are guaranteed absent from the gallery
+    (0 filename overlap), so there is no query-self-match to remove.
+
     Usage:
         DATASETS.NAMES ('SibenikVesselReID')
-        DATASETS.ROOT_DIR '<repo root>'   # parent of the SibenikVesselReID/ dir
+        DATASETS.ROOT_DIR '<disk mount>'  # parent of the SibenikVesselReID/ dir
+                                          # (on the external disk, e.g. /media/matej/smartblue)
 
     Filenames follow ``([-\\d]+)_c(\\d+)`` where pid is a (session, clip, track)
     pseudo-identity and camid is the recording session index (1-5). No pid-range
@@ -41,8 +58,11 @@ class SibenikVesselReID(BaseImageDataset):
         self._check_before_run()
         self.pid_begin = pid_begin
         train = self._process_dir(self.train_dir, relabel=True)
-        query = self._process_dir(self.query_dir, relabel=False)
-        gallery = self._process_dir(self.gallery_dir, relabel=False)
+        # Disjoint camids for query (0) vs gallery (1): each identity is
+        # single-camera, so the evaluator's same-camera removal would otherwise
+        # discard every true match. See the class docstring.
+        query = self._process_dir(self.query_dir, relabel=False, cam_override=0)
+        gallery = self._process_dir(self.gallery_dir, relabel=False, cam_override=1)
 
         if verbose:
             print("=> SibenikVesselReID loaded")
@@ -61,7 +81,7 @@ class SibenikVesselReID(BaseImageDataset):
             if not osp.exists(d):
                 raise RuntimeError("'{}' is not available".format(d))
 
-    def _process_dir(self, dir_path, relabel=False):
+    def _process_dir(self, dir_path, relabel=False, cam_override=None):
         img_paths = glob.glob(osp.join(dir_path, '*.jpg'))
         pattern = re.compile(r'([-\d]+)_c(\d+)')
 
@@ -75,6 +95,8 @@ class SibenikVesselReID(BaseImageDataset):
         for img_path in sorted(img_paths):
             pid, camid = map(int, pattern.search(img_path).groups())
             camid -= 1  # index starts from 0
+            if cam_override is not None:
+                camid = cam_override  # disjoint query/gallery camids (see docstring)
             if relabel:
                 pid = pid2label[pid]
             dataset.append((img_path, self.pid_begin + pid, camid, 0))

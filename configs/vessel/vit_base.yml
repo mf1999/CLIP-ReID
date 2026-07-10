@@ -54,11 +54,14 @@ TEST:
 
 DATASETS:
   NAMES: ('SibenikVesselReID')
-  # '..' = the repo root (this config is run from inside CLIP-ReID/), which is
-  # where build_sibenik_vessel_reid.py writes SibenikVesselReID/ by default.
-  # Override on the CLI if the dataset lives elsewhere (e.g. an external disk):
-  #   DATASETS.ROOT_DIR "('/media/you/disk')"
-  ROOT_DIR: ('..')
-OUTPUT_DIR: './output/sibenik_vessel_vit_base'
+  # Parent of the SibenikVesselReID/ dataset dir. It now lives on the external disk
+  # (build_sibenik_vessel_reid.py writes it beside the footage), so both the data
+  # and the checkpoints below sit on the disk and training can be paused here and
+  # resumed on another machine via the same disk. On a machine where the disk
+  # mounts elsewhere, override:  DATASETS.ROOT_DIR "('/media/<you>/<disk>')"
+  ROOT_DIR: ('/media/matej/smartblue')
+# Checkpoints/logs on the external disk too (same reason). ViT-B-16_<epoch>.pth land
+# here; on another PC override to the disk's mount point there (see REID_DATASET_PIPELINE.md).
+OUTPUT_DIR: '/media/matej/smartblue/reid_output/clipreid_sibenik_vit_base'
 
 # CUDA_VISIBLE_DEVICES=0 python train.py --config_file configs/vessel/vit_base.yml
