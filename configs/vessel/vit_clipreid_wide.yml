@@ -1,0 +1,97 @@
+MODEL:
+  PRETRAIN_CHOICE: 'imagenet'
+  METRIC_LOSS_TYPE: 'triplet'
+  IF_LABELSMOOTH: 'on'
+  IF_WITH_CENTER: 'no'
+  NAME: 'ViT-B-16'
+  STRIDE_SIZE: [16, 16]
+  ID_LOSS_WEIGHT : 0.25
+  TRIPLET_LOSS_WEIGHT : 1.0
+  I2T_LOSS_WEIGHT : 1.0
+  # SIE_CAMERA is intentionally OFF (default). Every identity is single-camera
+  # (pid = session/clip/track), so a camera embedding would leak identity.
+  # Do NOT enable SIE_CAMERA for this dataset.
+  # SIE_CAMERA: True
+  # SIE_COE : 1.0
+
+INPUT:
+  # Wide input (H x W = 256 x 384, w/h = 1.5) to match the wide majority of crops
+  # (median aspect w/h = 1.78). Costs ~1.5x the patches of the square config
+  # (16x24 = 384 vs 16x16 = 256), so stage-2 batch is reduced. Squishes the ~28%
+  # tall (mast-on) crops more than the square config does.
+  SIZE_TRAIN: [256, 384]
+  SIZE_TEST: [256, 384]
+  PROB: 0.5 # random horizontal flip
+  RE_PROB: 0.5 # random erasing
+  PADDING: 10
+  PIXEL_MEAN: [0.5, 0.5, 0.5]
+  PIXEL_STD: [0.5, 0.5, 0.5]
+
+DATALOADER:
+  SAMPLER: 'softmax_triplet'
+  NUM_INSTANCE: 4
+  NUM_WORKERS: 8
+
+SOLVER:
+  STAGE1:
+    # Prompt learning; image encoder frozen (features pre-extracted no_grad).
+    # Lower if the one-off pre-extraction OOMs at 256x384 on the 6 GB card.
+    IMS_PER_BATCH: 48
+    OPTIMIZER_NAME: "Adam"
+    BASE_LR: 0.00035
+    WARMUP_LR_INIT: 0.00001
+    LR_MIN: 0.000001
+    WARMUP_METHOD: 'linear'
+    WEIGHT_DECAY: 0.0001
+    WEIGHT_DECAY_BIAS: 0.0001
+    MAX_EPOCHS: 30          # prompt learning converges fast (smoke: loss halved in ep1);
+                            # 30 is ample and this stage is cheap (~76 s/epoch).
+    CHECKPOINT_PERIOD: 30   # save stage-1 prompts once, at the end (resume point)
+    LOG_PERIOD: 50
+    WARMUP_EPOCHS: 5
+
+  STAGE2:
+    # Image-encoder fine-tune with i2t loss (memory-critical). 12 = 3 ids x 4
+    # instances; reduced from 16 to absorb the ~1.5x memory of the wider input.
+    # If it still OOMs, drop to 8 (2 ids x 4).
+    IMS_PER_BATCH: 12
+    OPTIMIZER_NAME: "Adam"
+    BASE_LR: 0.000005
+    WARMUP_METHOD: 'linear'
+    WARMUP_ITERS: 5        # warmup EPOCHS (scheduler steps per epoch). 5/30 keeps the
+                           # 1/6 warmup fraction of the upstream 10/60 schedule, so the
+                           # LR reaches full 5e-6 by ep5 and gets ~10 epochs at full LR
+                           # before the STEPS decay (vs only ~5 with WARMUP_ITERS 10).
+    WARMUP_FACTOR: 0.1
+    WEIGHT_DECAY: 0.0001
+    WEIGHT_DECAY_BIAS: 0.0001
+    LARGE_FC_LR: False
+    MAX_EPOCHS: 30
+    CHECKPOINT_PERIOD: 3    # deployable ViT-B-16_{epoch}.pth every 3 epochs
+    LOG_PERIOD: 50
+    EVAL_PERIOD: 3          # eval every 3 epochs so the mAP plateau is visible: watch the log
+                            # and Ctrl-C once mAP flatlines (~2 evals), then take the best-mAP
+                            # checkpoint (confirm with eval_sweep_clipreid.py). Grade by mAP, not
+                            # Rank-1 (Rank-1 saturates ~95% on this near-duplicate eval).
+    BIAS_LR_FACTOR: 2
+    STEPS: [15, 25]         # scaled from [30,50]@60ep to the 30-epoch schedule
+    GAMMA: 0.1
+
+TEST:
+  EVAL: True
+  IMS_PER_BATCH: 64
+  RE_RANKING: False
+  WEIGHT: ''
+  NECK_FEAT: 'before'
+  FEAT_NORM: 'yes'
+
+DATASETS:
+  NAMES: ('SibenikVesselReID')
+  # Parent of the SibenikVesselReID/ dataset dir. Now on the internal SSD (the
+  # external disk failed mid-run). Override on another machine via the CLI:
+  #   DATASETS.ROOT_DIR "('/path/to/parent')"
+  ROOT_DIR: ('/home/matej/github/AnalizaDinamicnihScena')
+OUTPUT_DIR: '/home/matej/github/AnalizaDinamicnihScena/reid_output/clipreid_sibenik_vit_256x384'
+
+# Run from inside CLIP-ReID/:
+# CUDA_VISIBLE_DEVICES=0 python train_clipreid.py --config_file configs/vessel/vit_clipreid_wide.yml

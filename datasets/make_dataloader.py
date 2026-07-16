@@ -14,6 +14,7 @@ from .occ_duke import OCC_DukeMTMCreID
 from .vehicleid import VehicleID
 from .veri import VeRi
 from .vesselreid import VesselReID
+from .sibenik import SibenikVesselReID
 
 __factory = {
     'market1501': Market1501,
@@ -22,7 +23,8 @@ __factory = {
     'occ_duke': OCC_DukeMTMCreID,
     'veri': VeRi,
     'VehicleID': VehicleID,
-    'vesselreid': VesselReID
+    'vesselreid': VesselReID,
+    'SibenikVesselReID': SibenikVesselReID,
 }
 
 def train_collate_fn(batch):

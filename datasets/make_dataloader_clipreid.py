@@ -13,6 +13,7 @@ import torch.distributed as dist
 from .occ_duke import OCC_DukeMTMCreID
 from .vehicleid import VehicleID
 from .veri import VeRi
+from .sibenik import SibenikVesselReID
 
 __factory = {
     'market1501': Market1501,
@@ -20,7 +21,8 @@ __factory = {
     'msmt17': MSMT17,
     'occ_duke': OCC_DukeMTMCreID,
     'veri': VeRi,
-    'VehicleID': VehicleID
+    'VehicleID': VehicleID,
+    'SibenikVesselReID': SibenikVesselReID,
 }
 
 def train_collate_fn(batch):

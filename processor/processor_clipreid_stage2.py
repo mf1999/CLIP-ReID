@@ -5,7 +5,7 @@ import torch
 import torch.nn as nn
 from utils.meter import AverageMeter
 from utils.metrics import R1_mAP_eval
-from torch.cuda import amp
+from torch import amp
 import torch.distributed as dist
 from torch.nn import functional as F
 from loss.supcontrast import SupConLoss
@@ -19,7 +19,7 @@ def do_train_stage2(cfg,
              optimizer_center,
              scheduler,
              loss_fn,
-             num_query, local_rank):
+             num_query, local_rank, start_epoch=1):
     log_period = cfg.SOLVER.STAGE2.LOG_PERIOD
     checkpoint_period = cfg.SOLVER.STAGE2.CHECKPOINT_PERIOD
     eval_period = cfg.SOLVER.STAGE2.EVAL_PERIOD
@@ -44,7 +44,7 @@ def do_train_stage2(cfg,
     acc_meter = AverageMeter()
 
     evaluator = R1_mAP_eval(num_query, max_rank=50, feat_norm=cfg.TEST.FEAT_NORM)
-    scaler = amp.GradScaler()
+    scaler = amp.GradScaler('cuda')
     xent = SupConLoss(device)
     
     # train
@@ -65,12 +65,20 @@ def do_train_stage2(cfg,
                 l_list = torch.arange(i*batch, (i+1)* batch)
             else:
                 l_list = torch.arange(i*batch, num_classes)
-            with amp.autocast(enabled=True):
+            with amp.autocast('cuda', enabled=True):
                 text_feature = model(label = l_list, get_text = True)
             text_features.append(text_feature.cpu())
         text_features = torch.cat(text_features, 0).cuda()
 
-    for epoch in range(1, epochs + 1):
+    # Resume support: fast-forward the LR schedule so that epoch `start_epoch`
+    # sees exactly the LR a fresh run would at that epoch. The loop calls
+    # scheduler.step() at the top of each epoch, and get_lr() depends only on
+    # last_epoch, so advancing (start_epoch - 1) steps here makes the resumed
+    # schedule byte-identical to an uninterrupted run. No-op when start_epoch == 1.
+    for _ in range(start_epoch - 1):
+        scheduler.step()
+
+    for epoch in range(start_epoch, epochs + 1):
         start_time = time.time()
         loss_meter.reset()
         acc_meter.reset()
@@ -92,7 +100,7 @@ def do_train_stage2(cfg,
                 target_view = target_view.to(device)
             else: 
                 target_view = None
-            with amp.autocast(enabled=True):
+            with amp.autocast('cuda', enabled=True):
                 score, feat, image_features = model(x = img, label = target, cam_label=target_cam, view_label=target_view)
                 logits = image_features @ text_features.t()
                 loss = loss_fn(score, feat, target, target_cam, logits)
