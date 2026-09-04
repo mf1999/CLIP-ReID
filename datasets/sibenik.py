@@ -8,7 +8,7 @@ from .bases import BaseImageDataset
 class SibenikVesselReID(BaseImageDataset):
     """Šibenik harbour vessel ReID dataset (CLIP-ReID adapter).
 
-    Built by ``scripts/data_prep/build_sibenik_vessel_reid.py``. The on-disk
+    Built by ``SibenikReID/scripts/build_dataset.py``. The on-disk
     layout has four folders (bounding_box_train / val_query / test_query /
     bounding_box_test) mirroring ShipReID-2400. CLIP-ReID's dataloaders use a
     single train/query/gallery split, so we map:
@@ -38,15 +38,17 @@ class SibenikVesselReID(BaseImageDataset):
 
     Usage:
         DATASETS.NAMES ('SibenikVesselReID')
-        DATASETS.ROOT_DIR '<disk mount>'  # parent of the SibenikVesselReID/ dir
-                                          # (on the external disk, e.g. /media/matej/smartblue)
+        DATASETS.ROOT_DIR '<repo>/SibenikReID'  # holds dataset/ + the scripts,
+                                                # logs and model that made it
 
     Filenames follow ``([-\\d]+)_c(\\d+)`` where pid is a (session, clip, track)
     pseudo-identity and camid is the recording session index (1-5). No pid-range
     assertion (unlike VeRi/Market) — the identity count grows with the corpus.
     """
 
-    dataset_dir = 'SibenikVesselReID'
+    # Relative to DATASETS.ROOT_DIR, which points at the repo's SibenikReID/
+    # dir; the dataset sits beside the scripts/logs/model that produced it.
+    dataset_dir = 'dataset'
 
     def __init__(self, root='', verbose=True, pid_begin=0, **kwargs):
         super(SibenikVesselReID, self).__init__()

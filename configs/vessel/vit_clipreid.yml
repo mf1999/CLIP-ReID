@@ -85,11 +85,11 @@ TEST:
 
 DATASETS:
   NAMES: ('SibenikVesselReID')
-  # Parent of the SibenikVesselReID/ dataset dir. Now on the internal SSD (the
-  # external disk failed mid-run). Override on another machine via the CLI:
-  #   DATASETS.ROOT_DIR "('/path/to/parent')"
-  ROOT_DIR: ('/home/matej/github/AnalizaDinamicnihScena')
-OUTPUT_DIR: '/home/matej/github/AnalizaDinamicnihScena/reid_output/clipreid_sibenik_vit_256'
+  # SibenikReID/ in the repo; the dataset itself is its dataset/ subdir, built by
+  # SibenikReID/scripts/build_dataset.py. See SibenikReID/README.md. Override on
+  # another machine via the CLI:  DATASETS.ROOT_DIR "('/path/to/SibenikReID')"
+  ROOT_DIR: ('/home/matej/github/AnalizaDinamicnihScena/SibenikReID')
+OUTPUT_DIR: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/model_clipreid_vit_256'
 
 # Run from inside CLIP-ReID/:
 # CUDA_VISIBLE_DEVICES=0 python train_clipreid.py --config_file configs/vessel/vit_clipreid.yml

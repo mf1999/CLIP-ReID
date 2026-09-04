@@ -54,14 +54,11 @@ TEST:
 
 DATASETS:
   NAMES: ('SibenikVesselReID')
-  # Parent of the SibenikVesselReID/ dataset dir. It now lives on the external disk
-  # (build_sibenik_vessel_reid.py writes it beside the footage), so both the data
-  # and the checkpoints below sit on the disk and training can be paused here and
-  # resumed on another machine via the same disk. On a machine where the disk
-  # mounts elsewhere, override:  DATASETS.ROOT_DIR "('/media/<you>/<disk>')"
-  ROOT_DIR: ('/media/matej/smartblue')
-# Checkpoints/logs on the external disk too (same reason). ViT-B-16_<epoch>.pth land
-# here; on another PC override to the disk's mount point there (see REID_DATASET_PIPELINE.md).
-OUTPUT_DIR: '/media/matej/smartblue/reid_output/clipreid_sibenik_vit_base'
+  # SibenikReID/ in the repo; the dataset itself is its dataset/ subdir, built by
+  # SibenikReID/scripts/build_dataset.py. See SibenikReID/README.md.
+  ROOT_DIR: ('/home/matej/github/AnalizaDinamicnihScena/SibenikReID')
+# ViT-B-16_<epoch>.pth land here. Note ShipReID-2400 already has a trained model on
+# this dataset (SibenikReID/model/) — this config is the CLIP-ReID alternative.
+OUTPUT_DIR: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/model_clipreid_vit_base'
 
 # CUDA_VISIBLE_DEVICES=0 python train.py --config_file configs/vessel/vit_base.yml
