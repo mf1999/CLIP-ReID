@@ -14,7 +14,8 @@ def do_train_stage1(cfg,
              train_loader_stage1,
              optimizer,
              scheduler,
-             local_rank):
+             local_rank,
+             start_epoch=1):
     checkpoint_period = cfg.SOLVER.STAGE1.CHECKPOINT_PERIOD
     device = "cuda"
     epochs = cfg.SOLVER.STAGE1.MAX_EPOCHS
@@ -57,7 +58,13 @@ def do_train_stage1(cfg,
         i_ter = num_image // batch
     del labels, image_features
 
-    for epoch in range(1, epochs + 1):
+    # Resume support: this scheduler is stepped with an ABSOLUTE epoch
+    # (scheduler.step(epoch)), not incrementally, so restarting the loop at
+    # `start_epoch` already reproduces the LR a fresh run would have at that
+    # epoch — no fast-forward needed (unlike stage 2's WarmupMultiStepLR).
+    # The one-off image-feature extraction above is redone on every resume; it
+    # is a no_grad pass over a frozen encoder, so it is correct, just repeated.
+    for epoch in range(start_epoch, epochs + 1):
         loss_meter.reset()
         scheduler.step(epoch)
         model.train()

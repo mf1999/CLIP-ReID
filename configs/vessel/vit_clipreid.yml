@@ -45,7 +45,11 @@ SOLVER:
     WEIGHT_DECAY_BIAS: 0.0001
     MAX_EPOCHS: 30          # prompt learning converges fast (smoke: loss halved in ep1);
                             # 30 is ample and this stage is cheap (~76 s/epoch).
-    CHECKPOINT_PERIOD: 30   # save stage-1 prompts once, at the end (resume point)
+    CHECKPOINT_PERIOD: 5    # every 5 epochs (~6 min of work), not just at the end:
+                            # ViT-B-16_stage1_<epoch>.pth is the stage-1 resume point,
+                            # and run_clipreid.py restarts from the highest one after a
+                            # crash. Saving once at epoch 30 meant a crash at 29 cost
+                            # the whole stage.
     LOG_PERIOD: 50
     WARMUP_EPOCHS: 5
 

@@ -40,6 +40,10 @@ if __name__ == '__main__':
                              "(a stage-2 checkpoint already contains the trained stage-1 prompts).")
     parser.add_argument("--start-epoch", dest="start_epoch", default=1, type=int,
                         help="Stage-2 epoch to resume from (use together with --stage2-weights).")
+    parser.add_argument("--stage1-start-epoch", dest="stage1_start_epoch", default=1, type=int,
+                        help="Stage-1 epoch to resume from. With --stage1-weights and a value "
+                             "> 1, stage-1 is CONTINUED from that epoch instead of skipped — "
+                             "this is how a stage-1 crash is recovered.")
     args = parser.parse_args()
 
     if args.config_file != "":
@@ -82,6 +86,7 @@ if __name__ == '__main__':
     # and run stage-2 from epoch 1.
     skip_stage1 = False
     start_epoch = 1
+    stage1_start_epoch = 1
     resume_path = args.stage2_weights or args.stage1_weights
     if resume_path:
         logger.info("Loading weights for resume from: {}".format(resume_path))
@@ -91,6 +96,11 @@ if __name__ == '__main__':
         if args.stage2_weights:
             start_epoch = args.start_epoch
             logger.info("Skipping stage-1; resuming stage-2 from epoch {}.".format(start_epoch))
+        elif args.stage1_start_epoch > 1:
+            # A PARTIAL stage-1 checkpoint: continue stage-1 rather than skip it.
+            skip_stage1 = False
+            stage1_start_epoch = args.stage1_start_epoch
+            logger.info("Resuming stage-1 from epoch {}.".format(stage1_start_epoch))
         else:
             logger.info("Skipping stage-1; running stage-2 from epoch 1.")
     # ----------------------------------------------------------------------
@@ -108,7 +118,8 @@ if __name__ == '__main__':
             train_loader_stage1,
             optimizer_1stage,
             scheduler_1stage,
-            args.local_rank
+            args.local_rank,
+            start_epoch=stage1_start_epoch
         )
 
     optimizer_2stage, optimizer_center_2stage = make_optimizer_2stage(cfg, model, center_criterion)
