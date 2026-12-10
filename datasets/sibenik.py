@@ -92,6 +92,10 @@ class SibenikVesselReID(BaseImageDataset):
             pid, _ = map(int, pattern.search(img_path).groups())
             pid_container.add(pid)
         pid2label = {pid: label for label, pid in enumerate(pid_container)}
+        if relabel:
+            # Raw pid -> training label. The class-aware sampler and the class losses
+            # read this map (make_dataloader_clipreid.load_id_classes).
+            self.train_pid2label = pid2label
 
         dataset = []
         for img_path in sorted(img_paths):

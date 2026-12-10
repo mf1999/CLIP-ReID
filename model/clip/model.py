@@ -215,7 +215,9 @@ class VisionTransformer(nn.Module):
         self.ln_post = LayerNorm(width)
         self.proj = nn.Parameter(scale * torch.randn(width, output_dim))
 
-    def forward(self, x: torch.Tensor, cv_emb = None):
+    def forward(self, x: torch.Tensor, cv_emb = None, mid_block = None):
+        # mid_block (1-based, < 11): also return the CLS token of that block's output.
+        # The blocks run in the same order, so x11, x12 and xproj do not change.
         x = self.conv1(x)  # shape = [*, width, grid, grid]
         x = x.reshape(x.shape[0], x.shape[1], -1)  # shape = [*, width, grid ** 2]
         x = x.permute(0, 2, 1)  # shape = [*, grid ** 2, width]
@@ -227,7 +229,11 @@ class VisionTransformer(nn.Module):
         
         x = x.permute(1, 0, 2)  # NLD -> LND
         
-        x11 = self.transformer.resblocks[:11](x) 
+        if mid_block:
+            x_mid = self.transformer.resblocks[:mid_block](x)
+            x11 = self.transformer.resblocks[mid_block:11](x_mid)
+        else:
+            x11 = self.transformer.resblocks[:11](x) 
         x12 = self.transformer.resblocks[11](x11) 
         x11 = x11.permute(1, 0, 2)  # LND -> NLD  
         x12 = x12.permute(1, 0, 2)  # LND -> NLD  
@@ -237,6 +243,8 @@ class VisionTransformer(nn.Module):
         if self.proj is not None:
             xproj = x12 @ self.proj   
 
+        if mid_block:
+            return x11, x12, xproj, x_mid[0]   # x_mid is LND: [0] is the CLS token, ND
         return x11, x12, xproj
 
 

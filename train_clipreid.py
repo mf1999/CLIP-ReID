@@ -76,7 +76,12 @@ if __name__ == '__main__':
 
     train_loader_stage2, train_loader_stage1, val_loader, num_query, num_classes, camera_num, view_num = make_dataloader(cfg)
 
-    model = make_model(cfg, num_class=num_classes, camera_num=camera_num, view_num = view_num)
+    id_classes = train_loader_stage2.id_classes   # None unless MODEL.CLASS_AUX.LABELS is set
+    if id_classes is not None:
+        logger.info("Vessel classes of the {} train ids: {}".format(
+            len(id_classes), {c: id_classes.count(c) for c in sorted(set(id_classes))}))
+    model = make_model(cfg, num_class=num_classes, camera_num=camera_num, view_num = view_num,
+                       id_classes=id_classes)
 
     # --- Resume support ---------------------------------------------------
     # A stage-2 checkpoint (ViT-B-16_<epoch>.pth) is the full model.state_dict:
@@ -91,7 +96,16 @@ if __name__ == '__main__':
     if resume_path:
         logger.info("Loading weights for resume from: {}".format(resume_path))
         state_dict = torch.load(resume_path, map_location='cpu')
-        model.load_state_dict(state_dict, strict=True)
+        head_keys = [k for k in model.state_dict() if k.startswith('cls_aux_')]
+        if head_keys and args.stage1_weights and not args.stage2_weights \
+                and not any(k in state_dict for k in head_keys):
+            # A stage-1 checkpoint of a run without class heads (arm B reuses the v4.8 stage 1).
+            # Stage 1 does not train the heads, so they keep their initial values.
+            missing, unexpected = model.load_state_dict(state_dict, strict=False)
+            assert not unexpected and sorted(missing) == sorted(head_keys), (missing, unexpected)
+            logger.info("Class heads not in the stage-1 checkpoint, initial values kept: {}".format(missing))
+        else:
+            model.load_state_dict(state_dict, strict=True)
         skip_stage1 = True
         if args.stage2_weights:
             start_epoch = args.start_epoch
@@ -137,5 +151,6 @@ if __name__ == '__main__':
         scheduler_2stage,
         loss_func,
         num_query, args.local_rank,
-        start_epoch=start_epoch
+        start_epoch=start_epoch,
+        id_classes=id_classes
     )

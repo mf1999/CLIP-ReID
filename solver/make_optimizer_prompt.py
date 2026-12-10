@@ -41,6 +41,9 @@ def make_optimizer_2stage(cfg, model, center_criterion):
             if "classifier" in key or "arcface" in key:
                 lr = cfg.SOLVER.BASE_LR * 2
                 print('Using two times learning rate for fc ')
+        if key.startswith("cls_aux_"):
+            # Vessel-class heads (made last, so their groups come after the backbone groups).
+            lr = lr * cfg.MODEL.CLASS_AUX.LR_FACTOR
         
         params += [{"params": [value], "lr": lr, "weight_decay": weight_decay}]
         keys += [key]

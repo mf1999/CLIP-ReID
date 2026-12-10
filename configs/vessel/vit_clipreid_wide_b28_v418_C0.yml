@@ -1,0 +1,107 @@
+# v4.18 arm C0 (STE). Source: vit_clipreid_wide_b28.yml (v4.8 recipe), with the v4.10 C0 keys SEED 1234 and EVAL_HOOK.
+# Changed keys: DATASETS.ROOT_DIR (train root v4_18), OUTPUT_DIR (model_clipreid_v4.18_C0),
+# SOLVER.STAGE2.EVAL_HOOK (fix418_hook.py:hook), SOLVER.SEED 1234 (the default value, explicit as in v4.10 C0).
+# Control: all fixes off. Stage 1 is the shared stage 1 of v4.18.
+MODEL:
+  PRETRAIN_CHOICE: 'imagenet'
+  METRIC_LOSS_TYPE: 'triplet'
+  IF_LABELSMOOTH: 'on'
+  IF_WITH_CENTER: 'no'
+  NAME: 'ViT-B-16'
+  STRIDE_SIZE: [16, 16]
+  ID_LOSS_WEIGHT : 0.25
+  TRIPLET_LOSS_WEIGHT : 1.0
+  I2T_LOSS_WEIGHT : 1.0
+  # SIE_CAMERA is intentionally OFF (default). Every identity is single-camera
+  # (pid = session/clip/track), so a camera embedding would leak identity.
+  # Do NOT enable SIE_CAMERA for this dataset.
+  # SIE_CAMERA: True
+  # SIE_COE : 1.0
+
+INPUT:
+  # Square input (vehicle-ReID standard). Crops are bimodal (59% wide / 28% tall);
+  # square is neutral to both. A wide variant lives in vit_clipreid_wide.yml.
+  SIZE_TRAIN: [192, 384]
+  SIZE_TEST: [192, 384]
+  PROB: 0.5 # random horizontal flip
+  RE_PROB: 0.5 # random erasing
+  PADDING: 10
+  PIXEL_MEAN: [0.5, 0.5, 0.5]
+  PIXEL_STD: [0.5, 0.5, 0.5]
+
+DATALOADER:
+  SAMPLER: 'softmax_triplet'
+  NUM_INSTANCE: 4
+  NUM_WORKERS: 8
+
+SOLVER:
+  SEED: 1234
+  STAGE1:
+    # Prompt learning. Image encoder is frozen: features are pre-extracted once
+    # (no_grad) then only the text side is trained, so this batch is cheap. If the
+    # one-off pre-extraction OOMs on the 6 GB card, lower this.
+    IMS_PER_BATCH: 64
+    OPTIMIZER_NAME: "Adam"
+    BASE_LR: 0.00035
+    WARMUP_LR_INIT: 0.00001
+    LR_MIN: 0.000001
+    WARMUP_METHOD: 'linear'
+    WEIGHT_DECAY: 0.0001
+    WEIGHT_DECAY_BIAS: 0.0001
+    MAX_EPOCHS: 60          # upstream CLIP-ReID (configs/veri/vit_prom.yml); cheap (~1 min/epoch)
+    CHECKPOINT_PERIOD: 20   # every 20 epochs (~20 min of work), not just at the end:
+                            # ViT-B-16_stage1_<epoch>.pth is the stage-1 resume point,
+                            # and run_clipreid.py restarts from the highest one after a
+                            # crash. Saving once at epoch 30 meant a crash at 29 cost
+                            # the whole stage.
+    LOG_PERIOD: 50
+    WARMUP_EPOCHS: 5
+
+  STAGE2:
+    # Image-encoder fine-tune with i2t loss (memory-critical). 32 = 8 ids x 4
+    # instances. Measured 2026-10-02 on the 6 GB RTX 3060 Laptop (5.66 GiB usable,
+    # ~0.8 GiB held by the display), AMP, PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True:
+    # batch 16 -> 2.35 GiB peak, 32 -> 4.09 GiB reserved (~0.45 GiB headroom),
+    # 36 -> 4.50 GiB (no headroom; OOM without expandable_segments). Throughput is
+    # ~81 img/s from batch 24 on, so the gain is the batch (more ids per triplet
+    # batch, closer to upstream 64), not speed.
+    IMS_PER_BATCH: 28
+    OPTIMIZER_NAME: "Adam"
+    BASE_LR: 0.000005
+    WARMUP_METHOD: 'linear'
+    WARMUP_ITERS: 10       # warmup EPOCHS; upstream 10/60
+    WARMUP_FACTOR: 0.1
+    WEIGHT_DECAY: 0.0001
+    WEIGHT_DECAY_BIAS: 0.0001
+    LARGE_FC_LR: False
+    MAX_EPOCHS: 60          # upstream schedule; with batch 32 an epoch has half the
+                            # optimizer steps of the batch-16 config
+    CHECKPOINT_PERIOD: 5    # deployable ViT-B-16_{epoch}.pth every 5 epochs (12 x ~0.5 GB)
+    LOG_PERIOD: 50
+    EVAL_HOOK: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/scripts/fix418_hook.py:hook'
+    EVAL_PERIOD: 5          # the in-training eval uses test_query: watch it, but take the
+                            # final epoch, so that TEST does not choose the model
+    BIAS_LR_FACTOR: 2
+    STEPS: [30, 50]         # upstream
+    GAMMA: 0.1
+
+TEST:
+  EVAL: True
+  IMS_PER_BATCH: 64
+  RE_RANKING: False
+  WEIGHT: ''
+  NECK_FEAT: 'before'
+  FEAT_NORM: 'yes'
+
+DATASETS:
+  NAMES: ('SibenikVesselReID')
+  # SibenikReID/ in the repo; the dataset itself is its dataset/ subdir, built by
+  # SibenikReID/scripts/build_dataset.py. See SibenikReID/README.md. Override on
+  # another machine via the CLI:  DATASETS.ROOT_DIR "('/path/to/SibenikReID')"
+  ROOT_DIR: ('/home/matej/github/AnalizaDinamicnihScena/SibenikReID/cache/train_root/v4_18')
+# OUTPUT_DIR and DATASETS.ROOT_DIR are set on the command line by
+# SibenikReID/scripts/run_train_clip_v4.sh (one output dir per dataset version).
+OUTPUT_DIR: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/model_clipreid_v4.18_C0'
+
+# Run from inside CLIP-ReID/:
+# CUDA_VISIBLE_DEVICES=0 python train_clipreid.py --config_file configs/vessel/vit_clipreid.yml

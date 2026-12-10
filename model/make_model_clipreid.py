@@ -50,7 +50,7 @@ class TextEncoder(nn.Module):
         return x
 
 class build_transformer(nn.Module):
-    def __init__(self, num_classes, camera_num, view_num, cfg):
+    def __init__(self, num_classes, camera_num, view_num, cfg, id_classes=None):
         super(build_transformer, self).__init__()
         self.model_name = cfg.MODEL.NAME
         self.cos_layer = cfg.MODEL.COS_LAYER
@@ -101,13 +101,38 @@ class build_transformer(nn.Module):
             print('camera number is : {}'.format(view_num))
 
         dataset_name = cfg.DATASETS.NAMES
-        self.prompt_learner = PromptLearner(num_classes, dataset_name, clip_model.dtype, clip_model.token_embedding)
+        # Vessel-class supervision (MODEL.CLASS_AUX, all off by default). The heads are made
+        # last, so that every upstream module gets the same initial values as before.
+        aux = cfg.MODEL.CLASS_AUX
+        class_words = None
+        if aux.PROMPT and id_classes is not None:
+            assert len(aux.PROMPT_WORDS) == len(aux.NAMES), (aux.PROMPT_WORDS, aux.NAMES)
+            assert len(id_classes) == num_classes, (len(id_classes), num_classes)
+            class_words = [aux.PROMPT_WORDS[c] if c >= 0 else 'boat' for c in id_classes]
+        self.prompt_learner = PromptLearner(num_classes, dataset_name, clip_model.dtype, clip_model.token_embedding,
+                                            class_words=class_words)
         self.text_encoder = TextEncoder(clip_model)
 
-    def forward(self, x = None, label=None, get_image = False, get_text = False, cam_label= None, view_label=None):
+        self.mid_block = aux.MID_BLOCK if aux.MID_WEIGHT > 0 else None
+        self.has_final_head = aux.FINAL_WEIGHT > 0
+        if self.mid_block:
+            assert self.model_name == 'ViT-B-16' and 1 <= self.mid_block < 11, self.mid_block
+            # The residual stream of a pre-LN block has no LayerNorm of its own, so the head has one.
+            self.cls_aux_mid = nn.Sequential(nn.LayerNorm(self.in_planes), nn.Linear(self.in_planes, len(aux.NAMES)))
+        if self.has_final_head:
+            # On the pre-BN CLS feature, with its own LayerNorm, because a one-class batch makes
+            # the BN output zero-mean. The class output at inference.
+            self.cls_aux_final = nn.Sequential(nn.LayerNorm(self.in_planes), nn.Linear(self.in_planes, len(aux.NAMES)))
+
+    def forward(self, x = None, label=None, get_image = False, get_text = False, cam_label= None, view_label=None,
+                get_class = False):
+        # get_class (eval only): return (feature, logits of the final class head).
         if get_text == True:
             prompts = self.prompt_learner(label) 
-            text_features = self.text_encoder(prompts, self.prompt_learner.tokenized_prompts)
+            tokenized_prompts = self.prompt_learner.tokenized_prompts
+            if self.prompt_learner.per_identity:
+                tokenized_prompts = tokenized_prompts[label]   # one EOT position for each sample
+            text_features = self.text_encoder(prompts, tokenized_prompts)
             return text_features
 
         if get_image == True:
@@ -132,7 +157,11 @@ class build_transformer(nn.Module):
                 cv_embed = self.sie_coe * self.cv_embed[view_label]
             else:
                 cv_embed = None
-            image_features_last, image_features, image_features_proj = self.image_encoder(x, cv_embed) 
+            if self.training and self.mid_block:
+                image_features_last, image_features, image_features_proj, mid_token = \
+                    self.image_encoder(x, cv_embed, self.mid_block)
+            else:
+                image_features_last, image_features, image_features_proj = self.image_encoder(x, cv_embed) 
             img_feature_last = image_features_last[:,0]
             img_feature = image_features[:,0]
             img_feature_proj = image_features_proj[:,0]
@@ -143,20 +172,44 @@ class build_transformer(nn.Module):
         if self.training:
             cls_score = self.classifier(feat)
             cls_score_proj = self.classifier_proj(feat_proj)
-            return [cls_score, cls_score_proj], [img_feature_last, img_feature, img_feature_proj], img_feature_proj
+            out = [cls_score, cls_score_proj], [img_feature_last, img_feature, img_feature_proj], img_feature_proj
+            if self.mid_block or self.has_final_head:
+                # A 4th element only with a class head, so the upstream 3-way unpacking still works.
+                return out + ((self.cls_aux_mid(mid_token) if self.mid_block else None,
+                               self.cls_aux_final(img_feature) if self.has_final_head else None),)
+            return out
 
         else:
             if self.neck_feat == 'after':
                 # print("Test with feature after BN")
-                return torch.cat([feat, feat_proj], dim=1)
+                feature = torch.cat([feat, feat_proj], dim=1)
             else:
-                return torch.cat([img_feature, img_feature_proj], dim=1)
+                feature = torch.cat([img_feature, img_feature_proj], dim=1)
+            if get_class:
+                assert self.has_final_head, 'get_class needs MODEL.CLASS_AUX.FINAL_WEIGHT > 0'
+                return feature, self.cls_aux_final(img_feature)
+            return feature
 
 
     def load_param(self, trained_path):
         param_dict = torch.load(trained_path)
+        own = self.state_dict()
+        skipped = []
         for i in param_dict:
-            self.state_dict()[i.replace('module.', '')].copy_(param_dict[i])
+            k = i.replace('module.', '')
+            # (a) class heads that this model does not have (built with the keys off), and
+            # (b) prompt token buffers of another prompt layout. Everything else must fit.
+            if (k.startswith('cls_aux_') and k not in own) or \
+                    (k in ('prompt_learner.token_prefix', 'prompt_learner.token_suffix')
+                     and own[k].shape != param_dict[i].shape):
+                skipped.append(k)
+                continue
+            own[k].copy_(param_dict[i])
+        loaded = {i.replace('module.', '') for i in param_dict}
+        no_head = [k for k in own if k.startswith('cls_aux_') and k not in loaded]
+        assert not no_head, '{} has no weights for the class heads {}'.format(trained_path, no_head)
+        if skipped:
+            print('Skipped checkpoint keys: {}'.format(', '.join(skipped)))
         print('Loading pretrained model from {}'.format(trained_path))
 
     def load_param_finetune(self, model_path):
@@ -166,8 +219,10 @@ class build_transformer(nn.Module):
         print('Loading pretrained model for finetuning from {}'.format(model_path))
 
 
-def make_model(cfg, num_class, camera_num, view_num):
-    model = build_transformer(num_class, camera_num, view_num, cfg)
+def make_model(cfg, num_class, camera_num, view_num, id_classes=None):
+    # id_classes: class index of each training label (-1 = unlabelled). It sets the
+    # per-identity text prompts when MODEL.CLASS_AUX.PROMPT is on. None keeps the old prompts.
+    model = build_transformer(num_class, camera_num, view_num, cfg, id_classes=id_classes)
     return model
 
 
@@ -189,16 +244,23 @@ def load_clip_to_cpu(backbone_name, h_resolution, w_resolution, vision_stride_si
     return model
 
 class PromptLearner(nn.Module):
-    def __init__(self, num_class, dataset_name, dtype, token_embedding):
+    def __init__(self, num_class, dataset_name, dtype, token_embedding, class_words=None):
         super().__init__()
         if dataset_name == "VehicleID" or dataset_name == "veri":
             ctx_init = "A photo of a X X X X vehicle."
         else:
             ctx_init = "A photo of a X X X X person."
+        # class_words (one string per identity): "A photo of a X X X X <words>." for each
+        # identity, with a per-identity suffix and EOT position. The prefix stays shared.
+        self.per_identity = class_words is not None
+        if self.per_identity:
+            assert len(class_words) == num_class, (len(class_words), num_class)
+            ctx_init = ["A photo of a X X X X {}.".format(w) for w in class_words]
 
         ctx_dim = 512
         # use given words to initialize context vectors
-        ctx_init = ctx_init.replace("_", " ")
+        if not self.per_identity:
+            ctx_init = ctx_init.replace("_", " ")
         n_ctx = 4
         
         tokenized_prompts = clip.tokenize(ctx_init).cuda() 
@@ -215,7 +277,7 @@ class PromptLearner(nn.Module):
         # These token vectors will be saved when in save_model(),
         # but they should be ignored in load_model() as we want to use
         # those computed using the current class names
-        self.register_buffer("token_prefix", embedding[:, :n_ctx + 1, :])  
+        self.register_buffer("token_prefix", embedding[:1, :n_ctx + 1, :])  
         self.register_buffer("token_suffix", embedding[:, n_ctx + 1 + n_cls_ctx: , :])  
         self.num_class = num_class
         self.n_cls_ctx = n_cls_ctx
@@ -224,7 +286,10 @@ class PromptLearner(nn.Module):
         cls_ctx = self.cls_ctx[label] 
         b = label.shape[0]
         prefix = self.token_prefix.expand(b, -1, -1) 
-        suffix = self.token_suffix.expand(b, -1, -1) 
+        if self.per_identity:
+            suffix = self.token_suffix[label]
+        else:
+            suffix = self.token_suffix.expand(b, -1, -1) 
             
         prompts = torch.cat(
             [
