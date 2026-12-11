@@ -1,7 +1,7 @@
-# v4.18 arm F1F3p8 (STE). Source: vit_clipreid_wide_b28_v410_F1F3p8.yml (F1 + F3, INPUT.BG_SWAP.PROB 0.8).
-# Changed keys: DATASETS.ROOT_DIR (train root v4_18), OUTPUT_DIR (model_clipreid_v4.18_F1F3p8), EVAL_HOOK (fix418_f1hook.py:hook),
-# MODEL.CLIP_PROXY.CLIP_TABLE, INPUT.BG_SWAP.CROP_META / MASKS_DIR / MASK_GATE, PLATES_NPY_DIR (cache/shortcut_train_v418).
-# Donors: the v4.10 rule on v4.18 (TRAIN clips without a VAL vessel). SEED is the default 1234.
+# Arm plain of the retrain chain: the plain CLIP-ReID recipe. Source: vit_clipreid_wide_b28.yml.
+# Changed keys: DATASETS.ROOT_DIR (cache/train_root/clipreid), OUTPUT_DIR (model_clipreid_plain),
+# SOLVER.STAGE2.EVAL_HOOK (retrain_hook.py:hook), SOLVER.SEED 1234 (the default value, explicit).
+# Control: background swap and clip-aware proxies off. Stage 1 is the shared stage 1 (model_clipreid_stage1).
 MODEL:
   PRETRAIN_CHOICE: 'imagenet'
   METRIC_LOSS_TYPE: 'triplet'
@@ -12,21 +12,6 @@ MODEL:
   ID_LOSS_WEIGHT : 0.25
   TRIPLET_LOSS_WEIGHT : 1.0
   I2T_LOSS_WEIGHT : 1.0
-  CLIP_PROXY:
-    # WEIGHT 0.5. Measured in the smoke test (200 iterations, inter loss forced on): the unweighted
-    # proxy term (intra + 0.5 x inter) is about 10 at iteration 200. It is a sum over the clips of
-    # the batch (about 5 clips). The base stage-2 loss is about 6.5 (C0: 7.1 at iteration 100). The
-    # v4.8 running mean starts at about 17 and is about 11 after 20 iterations. Weight 0.5 gives a
-    # term of about 5: a strong term, below the base loss. The log line has the two terms unweighted.
-    WEIGHT: 0.5
-    CLIP_TABLE: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/cache/shortcut_train_v418/crop_meta.csv'
-    TEMP: 0.07              # CAP values (train_cap.py lines 317-318, CamAwareMemory.py lines 113 and 35)
-    MOMENTUM: 0.2
-    INTER_WEIGHT: 0.5
-    HARD_NEG: 50
-    INTER_START_EPOCH: 6    # CAP crosscam_epoch 5, counted from 0
-    REINIT_PERIOD: 5        # CAP re-inits every epoch (about 1.7 h more per run); the momentum 0.2 keeps the memory current
-    FEATURE: 'test'
   # SIE_CAMERA is intentionally OFF (default). Every identity is single-camera
   # (pid = session/clip/track), so a camera embedding would leak identity.
   # Do NOT enable SIE_CAMERA for this dataset.
@@ -41,19 +26,6 @@ INPUT:
   PROB: 0.5 # random horizontal flip
   RE_PROB: 0.5 # random erasing
   PADDING: 10
-  BG_SWAP:
-    PROB: 0.8
-    KINDS: ['plate', 'plate_photo', 'gauss', 'tile', 'hist', 'adv']
-    KIND_WEIGHTS: [0.25, 0.35, 0.10, 0.10, 0.05, 0.15]
-    MAX_EXACT_SHARE: 0.333
-    ADV_CANDIDATES: 32
-    ADV_KEEP: 4
-    ADV_SCORE: 'own'
-    CROP_META: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/cache/shortcut_train_v418/crop_meta.csv'
-    PLATES_NPY_DIR: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/cache/shortcut_train_v418/plates_npy'
-    MASKS_DIR: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/cache/shortcut_train_v418/masks'
-    MASK_GATE: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/cache/shortcut_train_v418/mask_gate_train.csv'
-    CLASSES: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/vessel_classes/human/classes_v4_8.csv'
   PIXEL_MEAN: [0.5, 0.5, 0.5]
   PIXEL_STD: [0.5, 0.5, 0.5]
 
@@ -61,10 +33,9 @@ DATALOADER:
   SAMPLER: 'softmax_triplet'
   NUM_INSTANCE: 4
   NUM_WORKERS: 8
-  SAME_CLIP_NEG: True
-  SAME_CLIP_PAIRS: 2
 
 SOLVER:
+  SEED: 1234
   STAGE1:
     # Prompt learning. Image encoder is frozen: features are pre-extracted once
     # (no_grad) then only the text side is trained, so this batch is cheap. If the
@@ -107,7 +78,7 @@ SOLVER:
                             # optimizer steps of the batch-16 config
     CHECKPOINT_PERIOD: 5    # deployable ViT-B-16_{epoch}.pth every 5 epochs (12 x ~0.5 GB)
     LOG_PERIOD: 50
-    EVAL_HOOK: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/scripts/fix418_f1hook.py:hook'
+    EVAL_HOOK: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/scripts/retrain_hook.py:hook'
     EVAL_PERIOD: 5          # the in-training eval uses test_query: watch it, but take the
                             # final epoch, so that TEST does not choose the model
     BIAS_LR_FACTOR: 2
@@ -124,13 +95,13 @@ TEST:
 
 DATASETS:
   NAMES: ('SibenikVesselReID')
-  # SibenikReID/ in the repo; the dataset itself is its dataset/ subdir, built by
-  # SibenikReID/scripts/build_dataset.py. See SibenikReID/README.md. Override on
-  # another machine via the CLI:  DATASETS.ROOT_DIR "('/path/to/SibenikReID')"
-  ROOT_DIR: ('/home/matej/github/AnalizaDinamicnihScena/SibenikReID/cache/train_root/v4_18')
+  # The training root of SibenikReID/ (made by SibenikReID/scripts/retrain_train_root.py; see
+  # SibenikReID/README.md, "Retrain chain"). Override on another machine via the CLI:
+  # DATASETS.ROOT_DIR "('/path/to/root')"
+  ROOT_DIR: ('/home/matej/github/AnalizaDinamicnihScena/SibenikReID/cache/train_root/clipreid')
 # OUTPUT_DIR and DATASETS.ROOT_DIR are set on the command line by
-# SibenikReID/scripts/run_train_clip_v4.sh (one output dir per dataset version).
-OUTPUT_DIR: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/model_clipreid_v4.18_F1F3p8'
+# SibenikReID/scripts/retrain_clipreid.sh.
+OUTPUT_DIR: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/model_clipreid_plain'
 
 # Run from inside CLIP-ReID/:
 # CUDA_VISIBLE_DEVICES=0 python train_clipreid.py --config_file configs/vessel/vit_clipreid.yml

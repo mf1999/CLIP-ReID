@@ -1,7 +1,7 @@
-# v4.18 arm C0 (STE). Source: vit_clipreid_wide_b28.yml (v4.8 recipe), with the v4.10 C0 keys SEED 1234 and EVAL_HOOK.
-# Changed keys: DATASETS.ROOT_DIR (train root v4_18), OUTPUT_DIR (model_clipreid_v4.18_C0),
-# SOLVER.STAGE2.EVAL_HOOK (fix418_hook.py:hook), SOLVER.SEED 1234 (the default value, explicit as in v4.10 C0).
-# Control: all fixes off. Stage 1 is the shared stage 1 of v4.18.
+# Shared stage 1 of the retrain chain. Source: vit_clipreid_wide_b28.yml (SEED 1234).
+# Changed keys: DATASETS.ROOT_DIR (cache/train_root/clipreid) and OUTPUT_DIR (model_clipreid_stage1).
+# Only stage 1 trains: the driver passes SOLVER.STAGE2.MAX_EPOCHS 0. No eval hook.
+# Every stage-2 arm (plain, bgswap) starts from the file ViT-B-16_stage1_60.pth of this run.
 MODEL:
   PRETRAIN_CHOICE: 'imagenet'
   METRIC_LOSS_TYPE: 'triplet'
@@ -78,7 +78,6 @@ SOLVER:
                             # optimizer steps of the batch-16 config
     CHECKPOINT_PERIOD: 5    # deployable ViT-B-16_{epoch}.pth every 5 epochs (12 x ~0.5 GB)
     LOG_PERIOD: 50
-    EVAL_HOOK: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/scripts/fix418_hook.py:hook'
     EVAL_PERIOD: 5          # the in-training eval uses test_query: watch it, but take the
                             # final epoch, so that TEST does not choose the model
     BIAS_LR_FACTOR: 2
@@ -95,13 +94,13 @@ TEST:
 
 DATASETS:
   NAMES: ('SibenikVesselReID')
-  # SibenikReID/ in the repo; the dataset itself is its dataset/ subdir, built by
-  # SibenikReID/scripts/build_dataset.py. See SibenikReID/README.md. Override on
-  # another machine via the CLI:  DATASETS.ROOT_DIR "('/path/to/SibenikReID')"
-  ROOT_DIR: ('/home/matej/github/AnalizaDinamicnihScena/SibenikReID/cache/train_root/v4_18')
+  # The training root of SibenikReID/ (made by SibenikReID/scripts/retrain_train_root.py; see
+  # SibenikReID/README.md, "Retrain chain"). Override on another machine via the CLI:
+  # DATASETS.ROOT_DIR "('/path/to/root')"
+  ROOT_DIR: ('/home/matej/github/AnalizaDinamicnihScena/SibenikReID/cache/train_root/clipreid')
 # OUTPUT_DIR and DATASETS.ROOT_DIR are set on the command line by
-# SibenikReID/scripts/run_train_clip_v4.sh (one output dir per dataset version).
-OUTPUT_DIR: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/model_clipreid_v4.18_C0'
+# SibenikReID/scripts/retrain_clipreid.sh.
+OUTPUT_DIR: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/model_clipreid_stage1'
 
 # Run from inside CLIP-ReID/:
 # CUDA_VISIBLE_DEVICES=0 python train_clipreid.py --config_file configs/vessel/vit_clipreid.yml

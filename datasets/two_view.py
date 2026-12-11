@@ -1,4 +1,4 @@
-"""Two views of each train image for MODEL.BG_CONSIST (v4.11 run).
+"""Two views of each train image for MODEL.BG_CONSIST.
 
 View 1 = the normal train transform, no background swap.
 View 2 = the normal train transform on the image after a forced background swap (probability 1).

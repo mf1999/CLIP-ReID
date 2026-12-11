@@ -11,7 +11,7 @@ How the alignment holds. The old loader draws two random numbers for the geometr
 (torch.rand) and the crop offset (torch.randint in RandomCrop.get_params). This file draws them
 once, in the same order, and applies the resulting flip and crop to the image, the mask and the
 plate with torchvision.transforms.functional. The image x is therefore the same tensor as the
-old loader gives for the same seed (checked in fix410_f2_check.py). The mask follows F1's flip
+old loader gives for the same seed. The mask follows F1's flip
 of the vessel (BgSwap.last_flip), because F1 flips the vessel inside the crop.
 
 The collate function (CFCollate) then builds the counterfactual image x_cf of each batch with

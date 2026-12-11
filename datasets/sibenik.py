@@ -8,7 +8,7 @@ from .bases import BaseImageDataset
 class SibenikVesselReID(BaseImageDataset):
     """Šibenik harbour vessel ReID dataset (CLIP-ReID adapter).
 
-    Built by ``SibenikReID/scripts/build_dataset.py``. The on-disk
+    Built by the scripts of ``SibenikReID/`` (see ``SibenikReID/README.md``). The on-disk
     layout has four folders (bounding_box_train / val_query / test_query /
     bounding_box_test) mirroring ShipReID-2400. CLIP-ReID's dataloaders use a
     single train/query/gallery split, so we map:

@@ -116,14 +116,14 @@ def do_train_stage2(cfg,
             with amp.autocast('cuda', enabled=True):
                 return cf_distill.loss(model, batch)
 
-    # Consistency loss (MODEL.BG_CONSIST, v4.11): the loader gives a second view (forced swap).
+    # Consistency loss (MODEL.BG_CONSIST): the loader gives a second view (forced swap).
     # Both views go through the model in one batch. The task losses use view 1 only.
     consist_w = cfg.MODEL.BG_CONSIST.WEIGHT
     if consist_w > 0:
         from loss.bg_consist import consistency
         consist_meter, swapped_meter = AverageMeter(), AverageMeter()
 
-    # Swap-probability curriculum (INPUT.BG_SWAP.PROB_SCHEDULE, v4.11): set in the main process
+    # Swap-probability curriculum (INPUT.BG_SWAP.PROB_SCHEDULE): set in the main process
     # before the epoch's iterator forks its workers (the loader has no persistent workers).
     sched_on = bool(cfg.INPUT.BG_SWAP.PROB_SCHEDULE)
     if sched_on:

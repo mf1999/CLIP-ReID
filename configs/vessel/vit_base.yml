@@ -54,8 +54,8 @@ TEST:
 
 DATASETS:
   NAMES: ('SibenikVesselReID')
-  # SibenikReID/ in the repo; the dataset itself is its dataset/ subdir, built by
-  # SibenikReID/scripts/build_dataset.py. See SibenikReID/README.md.
+  # SibenikReID/ in the repo; the dataset itself is its dataset/ subdir. See
+  # SibenikReID/README.md.
   ROOT_DIR: ('/home/matej/github/AnalizaDinamicnihScena/SibenikReID')
 # ViT-B-16_<epoch>.pth land here. Note ShipReID-2400 already has a trained model on
 # this dataset (SibenikReID/model/) — this config is the CLIP-ReID alternative.

@@ -112,7 +112,7 @@ def make_dataloader(cfg):
         from .cf_data import CFData, CFImageDataset, CFCollate
         train_set = CFImageDataset(dataset.train, train_transforms, CFData(cfg))
         train_collate = CFCollate(cfg)
-    # v4.11 consistency loss: two views of each image (clean, forced swap). Off = nothing changes.
+    # Consistency loss (MODEL.BG_CONSIST): two views of each image (clean, forced swap). Off = nothing changes.
     consist_on = cfg.MODEL.BG_CONSIST.WEIGHT > 0
     if consist_on:
         assert not cf_on and not cfg.MODEL.DIST_TRAIN and not cfg.MODEL.SIE_CAMERA and not cfg.MODEL.SIE_VIEW

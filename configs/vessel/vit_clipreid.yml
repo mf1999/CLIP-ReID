@@ -89,8 +89,8 @@ TEST:
 
 DATASETS:
   NAMES: ('SibenikVesselReID')
-  # SibenikReID/ in the repo; the dataset itself is its dataset/ subdir, built by
-  # SibenikReID/scripts/build_dataset.py. See SibenikReID/README.md. Override on
+  # SibenikReID/ in the repo; the dataset itself is its dataset/ subdir. See
+  # SibenikReID/README.md. Override on
   # another machine via the CLI:  DATASETS.ROOT_DIR "('/path/to/SibenikReID')"
   ROOT_DIR: ('/home/matej/github/AnalizaDinamicnihScena/SibenikReID')
 OUTPUT_DIR: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/model_clipreid_vit_256'

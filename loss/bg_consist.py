@@ -1,4 +1,4 @@
-"""Consistency loss between a clean view and a background-swapped view (MODEL.BG_CONSIST, v4.11 run).
+"""Consistency loss between a clean view and a background-swapped view (MODEL.BG_CONSIST).
 
 Port of the Jensen-Shannon consistency loss of AugMix (Hendrycks et al., ICLR 2020).
 Source: github.com/google-research/augmix, commit 9b9824c7c19bf7e72df2d085d97b99b3bfb00ba4,

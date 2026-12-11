@@ -1,4 +1,4 @@
-"""F2 of the v4.10 run: counterfactual distillation with masked context (MODEL.CF_DISTILL.*).
+"""F2: counterfactual distillation with masked context (MODEL.CF_DISTILL.*).
 
 Port of Xiao, Tang, Wei, Liu, Lin, CVPR 2023, "Masked Images Are Counterfactual Samples for Robust
 Fine-tuning" (arXiv 2303.03052). Source: github.com/Coxy7/robust-finetuning, commit fa8702ff

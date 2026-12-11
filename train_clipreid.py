@@ -99,7 +99,7 @@ if __name__ == '__main__':
         head_keys = [k for k in model.state_dict() if k.startswith('cls_aux_')]
         if head_keys and args.stage1_weights and not args.stage2_weights \
                 and not any(k in state_dict for k in head_keys):
-            # A stage-1 checkpoint of a run without class heads (arm B reuses the v4.8 stage 1).
+            # A stage-1 checkpoint of a run without class heads.
             # Stage 1 does not train the heads, so they keep their initial values.
             missing, unexpected = model.load_state_dict(state_dict, strict=False)
             assert not unexpected and sorted(missing) == sorted(head_keys), (missing, unexpected)
