@@ -38,16 +38,14 @@ class SibenikVesselReID(BaseImageDataset):
 
     Usage:
         DATASETS.NAMES ('SibenikVesselReID')
-        DATASETS.ROOT_DIR '<repo>/SibenikReID'  # holds dataset/ + the scripts,
-                                                # logs and model that made it
+        DATASETS.ROOT_DIR '<repo>/SibenikReID/cache/train_root/clipreid'  # the training root, holds dataset/
 
     Filenames follow ``([-\\d]+)_c(\\d+)`` where pid is a (session, clip, track)
     pseudo-identity and camid is the recording session index (1-5). No pid-range
     assertion (unlike VeRi/Market) — the identity count grows with the corpus.
     """
 
-    # Relative to DATASETS.ROOT_DIR, which points at the repo's SibenikReID/
-    # dir; the dataset sits beside the scripts/logs/model that produced it.
+    # Relative to DATASETS.ROOT_DIR: a training root that SibenikReID/scripts/retrain_train_root.py builds.
     dataset_dir = 'dataset'
 
     def __init__(self, root='', verbose=True, pid_begin=0, **kwargs):
