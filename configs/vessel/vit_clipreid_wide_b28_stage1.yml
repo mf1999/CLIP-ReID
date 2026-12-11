@@ -2,6 +2,7 @@
 # Changed keys: DATASETS.ROOT_DIR (cache/train_root/clipreid) and OUTPUT_DIR (model_clipreid_stage1).
 # Only stage 1 trains: the driver passes SOLVER.STAGE2.MAX_EPOCHS 0. No eval hook.
 # Every stage-2 arm (plain, bgswap) starts from the file ViT-B-16_stage1_60.pth of this run.
+# Each path of this file is relative to the folder of this fork (the train scripts start there).
 MODEL:
   PRETRAIN_CHOICE: 'imagenet'
   METRIC_LOSS_TYPE: 'triplet'
@@ -95,12 +96,12 @@ TEST:
 DATASETS:
   NAMES: ('SibenikVesselReID')
   # The training root of SibenikReID/ (made by SibenikReID/scripts/retrain_train_root.py; see
-  # SibenikReID/README.md, "Retrain chain"). Override on another machine via the CLI:
-  # DATASETS.ROOT_DIR "('/path/to/root')"
-  ROOT_DIR: ('/home/matej/github/AnalizaDinamicnihScena/SibenikReID/cache/train_root/clipreid')
+  # SibenikReID/README.md, "Retrain chain").
+  # Another root: DATASETS.ROOT_DIR "('/path/to/root')" on the command line.
+  ROOT_DIR: ('../SibenikReID/cache/train_root/clipreid')
 # OUTPUT_DIR and DATASETS.ROOT_DIR are set on the command line by
 # SibenikReID/scripts/retrain_clipreid.sh.
-OUTPUT_DIR: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/model_clipreid_stage1'
+OUTPUT_DIR: '../SibenikReID/model_clipreid_stage1'
 
 # Start a run with:
 # bash SibenikReID/scripts/retrain_clipreid.sh <arm>

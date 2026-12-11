@@ -2,6 +2,7 @@
 # Changed keys: DATASETS.ROOT_DIR (cache/train_root/clipreid), OUTPUT_DIR (model_clipreid_plain),
 # SOLVER.STAGE2.EVAL_HOOK (retrain_hook.py:hook), SOLVER.SEED 1234 (the default value, explicit).
 # Control: background swap and clip-aware proxies off. Stage 1 is the shared stage 1 (model_clipreid_stage1).
+# Each path of this file is relative to the folder of this fork (the train scripts start there).
 MODEL:
   PRETRAIN_CHOICE: 'imagenet'
   METRIC_LOSS_TYPE: 'triplet'
@@ -78,7 +79,7 @@ SOLVER:
                             # optimizer steps of the batch-16 config
     CHECKPOINT_PERIOD: 5    # deployable ViT-B-16_{epoch}.pth every 5 epochs (12 x ~0.5 GB)
     LOG_PERIOD: 50
-    EVAL_HOOK: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/scripts/retrain_hook.py:hook'
+    EVAL_HOOK: '../SibenikReID/scripts/retrain_hook.py:hook'
     EVAL_PERIOD: 5          # the in-training eval uses test_query: watch it, but take the
                             # final epoch, so that TEST does not choose the model
     BIAS_LR_FACTOR: 2
@@ -96,12 +97,12 @@ TEST:
 DATASETS:
   NAMES: ('SibenikVesselReID')
   # The training root of SibenikReID/ (made by SibenikReID/scripts/retrain_train_root.py; see
-  # SibenikReID/README.md, "Retrain chain"). Override on another machine via the CLI:
-  # DATASETS.ROOT_DIR "('/path/to/root')"
-  ROOT_DIR: ('/home/matej/github/AnalizaDinamicnihScena/SibenikReID/cache/train_root/clipreid')
+  # SibenikReID/README.md, "Retrain chain").
+  # Another root: DATASETS.ROOT_DIR "('/path/to/root')" on the command line.
+  ROOT_DIR: ('../SibenikReID/cache/train_root/clipreid')
 # OUTPUT_DIR and DATASETS.ROOT_DIR are set on the command line by
 # SibenikReID/scripts/retrain_clipreid.sh.
-OUTPUT_DIR: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/model_clipreid_plain'
+OUTPUT_DIR: '../SibenikReID/model_clipreid_plain'
 
 # Start a run with:
 # bash SibenikReID/scripts/retrain_clipreid.sh <arm>

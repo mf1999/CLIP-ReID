@@ -12,7 +12,7 @@ from loss.supcontrast import SupConLoss
 from loss.softmax_loss import CrossEntropyLabelSmooth
 
 def _load_hook(spec):
-    """'<abs path to .py>:<function>' -> callable (None for '')."""
+    """'<path to .py>:<function>' -> callable (None for ''). A relative path starts at the working folder."""
     if not spec:
         return None
     import importlib.util

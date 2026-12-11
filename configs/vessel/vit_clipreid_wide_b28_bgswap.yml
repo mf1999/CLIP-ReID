@@ -3,6 +3,7 @@
 # OUTPUT_DIR (model_clipreid_bgswap), EVAL_HOOK (retrain_hook_bgswap.py:hook), MODEL.CLIP_PROXY.CLIP_TABLE,
 # INPUT.BG_SWAP.CROP_META / MASKS_DIR / MASK_GATE / PLATES_NPY_DIR (cache/retrain_inputs), CLASSES.
 # Donors: TRAIN clips without a VAL vessel. SEED is the default 1234.
+# Each path of this file is relative to the folder of this fork (the train scripts start there).
 MODEL:
   PRETRAIN_CHOICE: 'imagenet'
   METRIC_LOSS_TYPE: 'triplet'
@@ -20,7 +21,7 @@ MODEL:
     # running mean starts at about 17 and is about 11 after 20 iterations. Weight 0.5 gives a
     # term of about 5: a strong term, below the base loss. The log line has the two terms unweighted.
     WEIGHT: 0.5
-    CLIP_TABLE: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/cache/retrain_inputs/crop_meta.csv'
+    CLIP_TABLE: '../SibenikReID/cache/retrain_inputs/crop_meta.csv'
     TEMP: 0.07              # CAP values (train_cap.py lines 317-318, CamAwareMemory.py lines 113 and 35)
     MOMENTUM: 0.2
     INTER_WEIGHT: 0.5
@@ -50,11 +51,11 @@ INPUT:
     ADV_CANDIDATES: 32
     ADV_KEEP: 4
     ADV_SCORE: 'own'
-    CROP_META: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/cache/retrain_inputs/crop_meta.csv'
-    PLATES_NPY_DIR: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/cache/retrain_inputs/plates_npy'
-    MASKS_DIR: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/cache/retrain_inputs/masks'
-    MASK_GATE: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/cache/retrain_inputs/mask_gate_train.csv'
-    CLASSES: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/vessel_classes/vessel_classes.csv'
+    CROP_META: '../SibenikReID/cache/retrain_inputs/crop_meta.csv'
+    PLATES_NPY_DIR: '../SibenikReID/cache/retrain_inputs/plates_npy'
+    MASKS_DIR: '../SibenikReID/cache/retrain_inputs/masks'
+    MASK_GATE: '../SibenikReID/cache/retrain_inputs/mask_gate_train.csv'
+    CLASSES: '../SibenikReID/vessel_classes/vessel_classes.csv'
   PIXEL_MEAN: [0.5, 0.5, 0.5]
   PIXEL_STD: [0.5, 0.5, 0.5]
 
@@ -108,7 +109,7 @@ SOLVER:
                             # optimizer steps of the batch-16 config
     CHECKPOINT_PERIOD: 5    # deployable ViT-B-16_{epoch}.pth every 5 epochs (12 x ~0.5 GB)
     LOG_PERIOD: 50
-    EVAL_HOOK: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/scripts/retrain_hook_bgswap.py:hook'
+    EVAL_HOOK: '../SibenikReID/scripts/retrain_hook_bgswap.py:hook'
     EVAL_PERIOD: 5          # the in-training eval uses test_query: watch it, but take the
                             # final epoch, so that TEST does not choose the model
     BIAS_LR_FACTOR: 2
@@ -126,12 +127,12 @@ TEST:
 DATASETS:
   NAMES: ('SibenikVesselReID')
   # The training root of SibenikReID/ (made by SibenikReID/scripts/retrain_train_root.py; see
-  # SibenikReID/README.md, "Retrain chain"). Override on another machine via the CLI:
-  # DATASETS.ROOT_DIR "('/path/to/root')"
-  ROOT_DIR: ('/home/matej/github/AnalizaDinamicnihScena/SibenikReID/cache/train_root/clipreid')
+  # SibenikReID/README.md, "Retrain chain").
+  # Another root: DATASETS.ROOT_DIR "('/path/to/root')" on the command line.
+  ROOT_DIR: ('../SibenikReID/cache/train_root/clipreid')
 # OUTPUT_DIR and DATASETS.ROOT_DIR are set on the command line by
 # SibenikReID/scripts/retrain_clipreid.sh.
-OUTPUT_DIR: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/model_clipreid_bgswap'
+OUTPUT_DIR: '../SibenikReID/model_clipreid_bgswap'
 
 # Start a run with:
 # bash SibenikReID/scripts/retrain_clipreid.sh <arm>

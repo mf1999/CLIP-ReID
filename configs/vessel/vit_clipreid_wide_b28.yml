@@ -4,6 +4,7 @@
 # schedule (configs/veri/vit_prom.yml: 60 + 60 epochs, STEPS [30, 50], warmup 10, LR 5e-6).
 # Everything else as vit_clipreid.yml. The arm configs of the retrain chain (_stage1, _plain, _bgswap)
 # are copies of this file with other values of the keys that their headers name.
+# Each path of this file is relative to the folder of this fork (the train scripts start there).
 MODEL:
   PRETRAIN_CHOICE: 'imagenet'
   METRIC_LOSS_TYPE: 'triplet'
@@ -96,11 +97,11 @@ TEST:
 DATASETS:
   NAMES: ('SibenikVesselReID')
   # The loader reads <ROOT_DIR>/dataset/. This is the training root of SibenikReID/ (made by
-  # SibenikReID/scripts/retrain_train_root.py; see SibenikReID/README.md, "Retrain chain"). Override on
-  # another machine via the CLI:  DATASETS.ROOT_DIR "('/path/to/root')"
-  ROOT_DIR: ('/home/matej/github/AnalizaDinamicnihScena/SibenikReID/cache/train_root/clipreid')
+  # SibenikReID/scripts/retrain_train_root.py; see SibenikReID/README.md, "Retrain chain").
+  # Another root: DATASETS.ROOT_DIR "('/path/to/root')" on the command line.
+  ROOT_DIR: ('../SibenikReID/cache/train_root/clipreid')
 # SibenikReID/scripts/retrain_clipreid.sh sets OUTPUT_DIR and DATASETS.ROOT_DIR on the command line.
-OUTPUT_DIR: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/model_clipreid_vit_wide_b28'
+OUTPUT_DIR: '../SibenikReID/model_clipreid_vit_wide_b28'
 
 # Run from inside CLIP-ReID/:
 # CUDA_VISIBLE_DEVICES=0 python train_clipreid.py --config_file configs/vessel/vit_clipreid_wide_b28.yml
