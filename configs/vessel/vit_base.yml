@@ -54,11 +54,12 @@ TEST:
 
 DATASETS:
   NAMES: ('SibenikVesselReID')
-  # SibenikReID/ in the repo; the dataset itself is its dataset/ subdir. See
-  # SibenikReID/README.md.
+  # The loader reads <ROOT_DIR>/dataset/, and SibenikReID/ has no dataset/ folder: no script of the
+  # repo uses this config. To run it, set DATASETS.ROOT_DIR on the CLI to a training root, for example
+  # SibenikReID/cache/train_root/clipreid (made by SibenikReID/scripts/retrain_train_root.py).
   ROOT_DIR: ('/home/matej/github/AnalizaDinamicnihScena/SibenikReID')
-# ViT-B-16_<epoch>.pth land here. Note ShipReID-2400 already has a trained model on
-# this dataset (SibenikReID/model/) — this config is the CLIP-ReID alternative.
+# ViT-B-16_<epoch>.pth land here. The ShipReID-2400 model of this dataset is
+# SibenikReID/model_shipreid2400_bgswap/; this config is the CLIP-ReID alternative.
 OUTPUT_DIR: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/model_clipreid_vit_base'
 
 # CUDA_VISIBLE_DEVICES=0 python train.py --config_file configs/vessel/vit_base.yml

@@ -1,8 +1,9 @@
-# vit_clipreid_b32.yml with a WIDE input, 192x384 (12 x 24 = 288 patches vs 256 for 256x256;
+# vit_clipreid.yml with a WIDE input, 192x384 (12 x 24 = 288 patches vs 256 for 256x256;
 # 59 % of the crops are wider than tall). Stage-2 batch 28: 4.03 GiB reserved, 72 img/s (measured).
-# Base: vit_clipreid.yml with the full 6 GB card (stage-2 batch 32) and the upstream CLIP-ReID
+# It uses the full 6 GB card (stage-2 batch 28) and the upstream CLIP-ReID
 # schedule (configs/veri/vit_prom.yml: 60 + 60 epochs, STEPS [30, 50], warmup 10, LR 5e-6).
-# Written 2026-10-02 for the SibenikReID v4 dataset. Everything else as vit_clipreid.yml.
+# Everything else as vit_clipreid.yml. The arm configs of the retrain chain (_stage1, _plain, _bgswap)
+# are copies of this file with other values of the keys that their headers name.
 MODEL:
   PRETRAIN_CHOICE: 'imagenet'
   METRIC_LOSS_TYPE: 'triplet'
@@ -20,8 +21,8 @@ MODEL:
   # SIE_COE : 1.0
 
 INPUT:
-  # Square input (vehicle-ReID standard). Crops are bimodal (59% wide / 28% tall);
-  # square is neutral to both. A wide variant lives in vit_clipreid_wide.yml.
+  # Wide input 192x384: the crops are bimodal (59% wide / 28% tall) and the wide input fits the
+  # wide ones. The square variant (the vehicle-ReID standard) is vit_clipreid.yml.
   SIZE_TRAIN: [192, 384]
   SIZE_TEST: [192, 384]
   PROB: 0.5 # random horizontal flip
@@ -52,14 +53,14 @@ SOLVER:
     CHECKPOINT_PERIOD: 20   # every 20 epochs (~20 min of work), not just at the end:
                             # ViT-B-16_stage1_<epoch>.pth is the stage-1 resume point,
                             # and run_clipreid.py restarts from the highest one after a
-                            # crash. Saving once at epoch 30 meant a crash at 29 cost
-                            # the whole stage.
+                            # crash. Saving only at the end would lose
+                            # the whole stage in a crash.
     LOG_PERIOD: 50
     WARMUP_EPOCHS: 5
 
   STAGE2:
     # Image-encoder fine-tune with i2t loss (memory-critical). 32 = 8 ids x 4
-    # instances. Measured 2026-10-02 on the 6 GB RTX 3060 Laptop (5.66 GiB usable,
+    # instances. Measured on the 6 GB RTX 3060 Laptop (5.66 GiB usable,
     # ~0.8 GiB held by the display), AMP, PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True:
     # batch 16 -> 2.35 GiB peak, 32 -> 4.09 GiB reserved (~0.45 GiB headroom),
     # 36 -> 4.50 GiB (no headroom; OOM without expandable_segments). Throughput is
@@ -94,13 +95,12 @@ TEST:
 
 DATASETS:
   NAMES: ('SibenikVesselReID')
-  # SibenikReID/ in the repo; the dataset itself is its dataset/ subdir. See
-  # SibenikReID/README.md. Override on
-  # another machine via the CLI:  DATASETS.ROOT_DIR "('/path/to/SibenikReID')"
-  ROOT_DIR: ('/home/matej/github/AnalizaDinamicnihScena/SibenikReID')
-# OUTPUT_DIR and DATASETS.ROOT_DIR are set on the command line by
-# SibenikReID/scripts/retrain_clipreid.sh.
+  # The loader reads <ROOT_DIR>/dataset/. This is the training root of SibenikReID/ (made by
+  # SibenikReID/scripts/retrain_train_root.py; see SibenikReID/README.md, "Retrain chain"). Override on
+  # another machine via the CLI:  DATASETS.ROOT_DIR "('/path/to/root')"
+  ROOT_DIR: ('/home/matej/github/AnalizaDinamicnihScena/SibenikReID/cache/train_root/clipreid')
+# SibenikReID/scripts/retrain_clipreid.sh sets OUTPUT_DIR and DATASETS.ROOT_DIR on the command line.
 OUTPUT_DIR: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/model_clipreid_vit_wide_b28'
 
 # Run from inside CLIP-ReID/:
-# CUDA_VISIBLE_DEVICES=0 python train_clipreid.py --config_file configs/vessel/vit_clipreid.yml
+# CUDA_VISIBLE_DEVICES=0 python train_clipreid.py --config_file configs/vessel/vit_clipreid_wide_b28.yml

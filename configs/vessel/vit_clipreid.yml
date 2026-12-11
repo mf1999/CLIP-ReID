@@ -16,7 +16,7 @@ MODEL:
 
 INPUT:
   # Square input (vehicle-ReID standard). Crops are bimodal (59% wide / 28% tall);
-  # square is neutral to both. A wide variant lives in vit_clipreid_wide.yml.
+  # square is neutral to both. The wide variant is vit_clipreid_wide_b28.yml.
   SIZE_TRAIN: [256, 256]
   SIZE_TEST: [256, 256]
   PROB: 0.5 # random horizontal flip
@@ -48,8 +48,8 @@ SOLVER:
     CHECKPOINT_PERIOD: 5    # every 5 epochs (~6 min of work), not just at the end:
                             # ViT-B-16_stage1_<epoch>.pth is the stage-1 resume point,
                             # and run_clipreid.py restarts from the highest one after a
-                            # crash. Saving once at epoch 30 meant a crash at 29 cost
-                            # the whole stage.
+                            # crash. Saving only at the end would lose
+                            # the whole stage in a crash.
     LOG_PERIOD: 50
     WARMUP_EPOCHS: 5
 
@@ -89,10 +89,10 @@ TEST:
 
 DATASETS:
   NAMES: ('SibenikVesselReID')
-  # SibenikReID/ in the repo; the dataset itself is its dataset/ subdir. See
-  # SibenikReID/README.md. Override on
-  # another machine via the CLI:  DATASETS.ROOT_DIR "('/path/to/SibenikReID')"
-  ROOT_DIR: ('/home/matej/github/AnalizaDinamicnihScena/SibenikReID')
+  # The loader reads <ROOT_DIR>/dataset/. This is the training root of SibenikReID/ (made by
+  # SibenikReID/scripts/retrain_train_root.py; see SibenikReID/README.md, "Retrain chain"). Override on
+  # another machine via the CLI:  DATASETS.ROOT_DIR "('/path/to/root')"
+  ROOT_DIR: ('/home/matej/github/AnalizaDinamicnihScena/SibenikReID/cache/train_root/clipreid')
 OUTPUT_DIR: '/home/matej/github/AnalizaDinamicnihScena/SibenikReID/model_clipreid_vit_256'
 
 # Run from inside CLIP-ReID/:
